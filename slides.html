@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LMS Database Architecture &amp; Data Pipeline</title>
+    <style>
+        /* Strict Primitive Design Constraints: Pure White Background, Monospace Typography, No Clutter, Precise Heatmap */
+        :root {
+            --bg-color: #ffffff;
+            --text-main: #111827;
+            --text-muted: #4b5563;
+            --border-primitive: #111827;
+            --grid-line: #e5e7eb;
+            --light-gray: #e5e7eb;
+
+            /* DFD Operational Phase Heatmap System */
+            --phase-blue: #2563eb;
+            --phase-green: #16a34a;
+            --phase-red: #dc2626;
+            --phase-purple: #7c3aed;
+
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-mono);
+            background-color: #f3f4f6;
+            color: var(--text-main);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 10px;
+        }
+
+        /* 16:9 Presentation Slide Boundary Sandbox */
+        .presentation-frame {
+            width: 100%;
+            max-width: 1380px;
+            aspect-ratio: 16 / 9;
+            border: 2px solid var(--border-primitive);
+            background-color: var(--bg-color);
+            padding: 20px 24px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+        }
+
+        /* Slide Header Typography */
+        .header-region {
+            border-bottom: 1px dashed var(--border-primitive);
+            padding-bottom: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .header-left {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .title-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .title-text {
+            font-size: 1.35rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: -0.02em;
+        }
+
+        .badge-proposal {
+            font-size: 0.6rem;
+            font-weight: 700;
+            padding: 2px 6px;
+            background-color: #111827;
+            color: #ffffff;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .subtitle-text {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            letter-spacing: 0.01em;
+        }
+
+        .header-right {
+            text-align: right;
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        .presenter-names {
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        /* Core Presentation Interface Layout */
+        .slide-workspace {
+            display: grid;
+            grid-template-columns: 1.4fr 1fr;
+            gap: 20px;
+            flex-grow: 1;
+            align-items: stretch;
+            margin-bottom: 10px;
+            min-height: 0;
+        }
+
+        /* Left Column: Interactive Schema ERD Blueprint */
+        .erd-layout-pane {
+            position: relative;
+            border: 1px solid var(--border-primitive);
+            background-image: radial-gradient(var(--grid-line) 1px, transparent 1px);
+            background-size: 12px 12px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(4, 1fr); /* 4 rows to fit 10 tables */
+            gap: 10px;
+            padding: 10px;
+            align-items: center;
+        }
+
+        /* Absolute SVG Path Connector Plane */
+        .vector-pipeline-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .flow-arrow-line {
+            fill: none;
+            stroke: #cbd5e1;
+            stroke-width: 1.6;
+            stroke-dasharray: 4, 4;
+            transition: stroke 0.25s, stroke-width 0.25s, opacity 0.25s;
+        }
+
+        .flow-arrow-line.active-stream {
+            animation: vectorMarch 20s linear infinite;
+            stroke-width: 2.2;
+            opacity: 1 !important;
+        }
+
+        .flow-arrow-line.dimmed {
+            opacity: 0.15;
+        }
+
+        @keyframes vectorMarch {
+            to { stroke-dashoffset: -500; }
+        }
+
+        /* ERD Table Node Primitive Design blueprint */
+        .table-node {
+            background-color: #ffffff;
+            border: 1px solid var(--border-primitive);
+            display: flex;
+            flex-direction: column;
+            z-index: 2;
+            transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s;
+            cursor: pointer;
+            height: fit-content;
+            box-shadow: 2px 2px 0px rgba(0, 0, 0, 0.05);
+            user-select: none;
+        }
+
+        .table-node:hover {
+            transform: translateY(-1px);
+            box-shadow: 3px 3px 0px rgba(0, 0, 0, 0.1);
+        }
+
+        .table-node.dimmed {
+            opacity: 0.35;
+        }
+
+        .table-node-header {
+            background-color: var(--border-primitive);
+            color: #ffffff;
+            font-size: 0.58rem;
+            font-weight: 700;
+            padding: 3px 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background-color 0.2s;
+        }
+
+        .table-node-header .badge-tag {
+            font-size: 0.48rem;
+            padding: 1px 3px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+
+        .table-fields-list {
+            list-style: none;
+            padding: 3px 5px;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+            background: #ffffff;
+        }
+
+        .field-row {
+            font-size: 0.53rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .field-name {
+            color: var(--text-main);
+        }
+
+        .field-tag {
+            color: var(--text-muted);
+            font-weight: 700;
+            font-size: 0.48rem;
+            margin-left: 3px;
+        }
+
+        .field-tag.pk { color: #b45309; }
+        .field-tag.fk { color: #0369a1; }
+
+        /* Grid Coordinate Placement matching ERD relations topology */
+        #node-schools { grid-column: 1; grid-row: 1; }
+        #node-departments { grid-column: 2; grid-row: 1; }
+        #node-laboratories { grid-column: 3; grid-row: 1; }
+        
+        #node-users { grid-column: 1; grid-row: 2; }
+        #node-faculty_assignments { grid-column: 2; grid-row: 2; }
+        #node-equipment { grid-column: 3; grid-row: 2; }
+        
+        #node-schedule { grid-column: 1; grid-row: 3; }
+        #node-sessions { grid-column: 2; grid-row: 3; }
+        #node-tickets { grid-column: 3; grid-row: 3; }
+        
+        #node-audit { grid-column: 1 / span 3; grid-row: 4; width: 60%; margin: 0 auto; }
+
+        /* Dynamic Heatmap Concentration filters */
+        .table-node.focus-blue { border: 2px solid var(--phase-blue); box-shadow: 2px 2px 0px rgba(37, 99, 235, 0.15); }
+        .table-node.focus-blue .table-node-header { background-color: var(--phase-blue); }
+
+        .table-node.focus-green { border: 2px solid var(--phase-green); box-shadow: 2px 2px 0px rgba(22, 163, 74, 0.15); }
+        .table-node.focus-green .table-node-header { background-color: var(--phase-green); }
+
+        .table-node.focus-red { border: 2px solid var(--phase-red); box-shadow: 2px 2px 0px rgba(220, 38, 38, 0.15); }
+        .table-node.focus-red .table-node-header { background-color: var(--phase-red); }
+
+        .table-node.focus-purple { border: 2px solid var(--phase-purple); box-shadow: 2px 2px 0px rgba(124, 58, 237, 0.15); }
+        .table-node.focus-purple .table-node-header { background-color: var(--phase-purple); }
+
+        /* Pulse animation for simulated events */
+        @keyframes pulseHighlight {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+            100% { transform: scale(1); }
+        }
+        .table-node.sim-pulse { animation: pulseHighlight 0.4s ease-in-out 2; }
+
+        /* Right Column: Interactive Dataflow Details & HUD Inspector */
+        .details-column-pane {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-height: 0;
+        }
+
+        /* Sequential Level 1 DFD Tracker Panel */
+        .dfd-process-tracker {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .dfd-step-card {
+            border: 1px solid var(--light-gray);
+            border-left: 4px solid #d1d5db;
+            padding: 6px 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: #ffffff;
+        }
+
+        .dfd-step-card:hover,
+        .dfd-step-card.active-card {
+            background-color: #fafafa;
+            border-color: #9ca3af;
+        }
+
+        .dfd-step-card.active-card.p1 { border-left-color: var(--phase-blue); box-shadow: 2px 2px 0px rgba(37, 99, 235, 0.12); }
+        .dfd-step-card.active-card.p2 { border-left-color: var(--phase-green); box-shadow: 2px 2px 0px rgba(22, 163, 74, 0.12); }
+        .dfd-step-card.active-card.p3 { border-left-color: var(--phase-red); box-shadow: 2px 2px 0px rgba(220, 38, 38, 0.12); }
+        .dfd-step-card.active-card.p4 { border-left-color: var(--phase-purple); box-shadow: 2px 2px 0px rgba(124, 58, 237, 0.12); }
+
+        .step-header-line {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .step-label {
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+        }
+
+        .step-index-tag {
+            font-size: 0.58rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .dfd-step-card.active-card.p1 .step-label { color: var(--phase-blue); }
+        .dfd-step-card.active-card.p2 .step-label { color: var(--phase-green); }
+        .dfd-step-card.active-card.p3 .step-label { color: var(--phase-red); }
+        .dfd-step-card.active-card.p4 .step-label { color: var(--phase-purple); }
+
+        .step-summary {
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+            line-height: 1.35;
+        }
+
+        /* Persistent Context DFD I/O HUD Inspector */
+        .hud-io-inspector {
+            border: 1px solid var(--border-primitive);
+            padding: 10px 12px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            background: #ffffff;
+            min-height: 0;
+            overflow-y: auto;
+        }
+
+        .hud-heading-group {
+            border-bottom: 1px dashed var(--border-primitive);
+            padding-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+
+        .hud-target-title {
+            font-size: 0.74rem;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .hud-subtitle {
+            font-size: 0.6rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .io-stream-container {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 0.65rem;
+            line-height: 1.4;
+        }
+
+        .stream-block {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .stream-tag {
+            font-size: 0.6rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            display: block;
+        }
+
+        .stream-tag.in { color: var(--phase-blue); }
+        .stream-tag.out { color: var(--phase-purple); }
+        .stream-tag.db { color: var(--phase-green); }
+        .stream-tag.tech { color: #b45309; }
+
+        .stream-body {
+            color: var(--text-main);
+            background: #f9fafb;
+            padding: 3px 5px;
+            border-left: 2px solid var(--border-primitive);
+            font-size: 0.62rem;
+        }
+
+        /* Simulation Controls Bar */
+        .sim-action-bar {
+            display: flex;
+            gap: 6px;
+            margin-top: 2px;
+        }
+
+        .btn-sim {
+            background-color: #ffffff;
+            border: 1px solid var(--border-primitive);
+            font-family: var(--font-mono);
+            font-size: 0.58rem;
+            font-weight: 700;
+            padding: 3px 6px;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .btn-sim:hover {
+            background-color: var(--border-primitive);
+            color: #ffffff;
+        }
+
+        .btn-sim:active {
+            transform: translateY(1px);
+        }
+
+        .sim-status-log {
+            font-size: 0.58rem;
+            color: #15803d;
+            font-weight: 700;
+            display: none;
+            align-items: center;
+            padding: 2px 4px;
+            background: #dcfce7;
+            border-left: 2px solid #16a34a;
+        }
+
+        /* Slide Footer Framework */
+        .slide-footer-row {
+            border-top: 1px solid var(--border-primitive);
+            padding-top: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .footer-callout-text {
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            max-width: 75%;
+            line-height: 1.35;
+        }
+
+        .footer-callout-text strong {
+            color: var(--text-main);
+        }
+
+        .footer-meta {
+            font-size: 0.62rem;
+            color: var(--text-muted);
+            text-align: right;
+        }
+
+        .keyboard-hint {
+            display: inline-block;
+            border: 1px solid #d1d5db;
+            background: #f3f4f6;
+            padding: 1px 3px;
+            font-size: 0.55rem;
+            margin: 0 1px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="presentation-frame">
+
+        <!-- Slide Header Region -->
+        <header class="header-region">
+            <div class="header-left">
+                <div class="title-row">
+                    <h1 class="title-text">Laboratory Management System</h1>
+                    <span class="badge-proposal">DBMS Proposal</span>
+                </div>
+                <p class="subtitle-text">PostgreSQL on AWS RDS · Direct CDB Integration · Google Forms Setup Seeding · Zero Frontend</p>
+            </div>
+            <div class="header-right">
+                <div class="presenter-names">G. Vamsi (BETN1AI25160)</div>
+                <div>Course: Database Management Systems · Seminar Proposal</div>
+            </div>
+        </header>
+
+        <!-- Core Presentation Workspace -->
+        <main class="slide-workspace">
+
+            <!-- Left Column: Interactive Schema ERD Blueprint -->
+            <section class="erd-layout-pane" id="erdCanvas">
+
+                <!-- Dynamic SVG Pipeline Layer -->
+                <svg class="vector-pipeline-svg" id="erdSvg" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <marker id="arr-default" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#94a3b8" />
+                        </marker>
+                        <marker id="arr-blue" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#2563eb" />
+                        </marker>
+                        <marker id="arr-green" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#16a34a" />
+                        </marker>
+                        <marker id="arr-red" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#dc2626" />
+                        </marker>
+                        <marker id="arr-purple" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#7c3aed" />
+                        </marker>
+                    </defs>
+
+                    <!-- Connection Lines will be generated dynamically by JS -->
+                    <g id="svgPathsContainer"></g>
+                </svg>
+
+                <!-- 10 Schema Blueprint Table Nodes (Full ERD v15 Attributes) -->
+
+                <!-- Row 1: CDB Foundation & Lab Hierarchy -->
+                <div class="table-node" id="node-schools" data-table="schools">
+                    <div class="table-node-header">
+                        <span>schools</span>
+                        <span class="badge-tag">CDB SYNC</span>
+                    </div>
+                    <ul class="table-fields-list">
+                        <li class="field-row"><span class="field-name">id</span><span class="field-tag pk">PK</span></li>
+                        <li class="field-row"><span class="field-name">name</span><span class="field-tag">VARCHAR</span></li>
+                    </ul>
+                </div>
+
+                <div class="table-node" id="node-departments" data-table="departments">
+                    <div class="table-node-header">
+                        <span>departments</span>
+                        <span class="badge-tag">RELATION</span>
+                    </div>
+                    <ul class="table-fields-list">
+                        <li class="field-row"><span class="field-name">id</span><span class="field-tag pk">PK</span></li>
+                        <li class="field-row"><span class="field-name">school_id</span><span class="field-tag fk">FK</span></li>
+                        <li class="field-row"><span class="field-name">name</span><span class="field-tag">VARCHAR</span></li>
+                        <li class="field-row"><span class="field-name">code</span><span class="field-tag">VARCHAR</span></li>
+                    </ul>
+                </div>
+
+                <div class="table-node" id="node-laboratories" data-table="laboratories">
+                    <div class="table-node-header">
+                        <span>laboratories</span>
+                        <span class="badge-tag">FACILITY</span>
+                    </div>
+                    <ul class="table-fields-list">
+                        <li class="field-row"><span class="field-name">id</span><span class="field-tag pk">PK</span></li>
+                        <li class="field-row"><span class="field-name">department_id</span><span class="field-tag fk">FK</span></li>
+                        <li class="field-row"><span class="field-name">name</span><span class="field-tag">VARCHAR</span></li>
+                        <li class="field-row"><span class="field-name">location</span><span class="field-tag">VARCHAR</span></li>
+                        <li class="field-row"><span class="field-name">capacity</span><span class="field-tag">INT</span></li>
+                        <li class="field-row"><span class="field-name">current_status</span><span class="field-tag">ENUM</span></li>
+                    </ul>
+                </div>
+
+                <!-- Row 2: Users & Assignments & Equipment -->
+                <div class="table-node" id="node-users" data-table="users">
+                    <div class="table-node-header">
+                        <span>users</span>
+                        <span class="badge-tag">CDB AUTH</span>
+                    </div>
+                    <ul class="table-fields-list">
+                        <li class="field-row"><span class="field-name">id</span><span class="field-tag pk">PK</span></li>
+                        <li class="field-row"><span class="field-name">identifier_code</span><span class="field-tag">VARCHAR</span></li>
+                        <li class="field-row"><span class="field-name">full_name</span><span class="field-tag">VARCHAR</span></li>
+                        <li class="field-row"><span class="field-name">email</span><span class="field-tag">VARCHAR</span></li>
+                        <li class="field-row"><span class="field-name">role</span><span class="field-tag">ENUM</span></li>
+                        <li class="field-row"><span class="field-name">is_active</span><span class="field-tag">BOOLEAN</span></li>
+                    </ul>
+                </div>
+
+                <div class="table-node" id="node-faculty_assignments" data-table="faculty_assignments">
+                    <div class="table-node-header">
+                        <span>faculty_assignments</span>
+                        <span class="badge-tag">MAPPING</span>
+                    </div>
+                    <ul class="table-fields-list">
+                        <li class="field-row"><span class="field-name">id</span><span class="field-tag pk">PK</span></li>
+                        <li class="field-row"><span class="field-name">laboratory_id</span><span class="field-tag fk">FK</span></li>
+                        <li class="field-row"><span class="field-name">user_id</span><span class="field-tag fk">FK</span></li>
+                        <li class="field-row"><span class="field-name">effective_from</span><span class="field-tag">DATE</span></li>
+                        <li class="field-row"><span class="field-name">effective_to</span><span class="field-tag">DATE</span></li>
+                        <li class="field-row"><span class="field-name">assignment_status</span><span class="field-tag">ENUM</span></li>
+                    </ul>
+                </div>
+
+                <div class="table-node" id="node-equipment" data-table="equipment">
+                    <div class="table-node-header">
+                        <span>equipment</span>
+                        <span class="badge-tag">INVENTORY</span>
+                    </div>
+                    <ul class="table-fields-list">
+                        <li class="field-row"><span class="field-name">id</span><span class="field-tag pk">PK</span></li>
+                        <li class="field-row"><span class="field-name">laboratory_id</span><span class="field-tag fk">FK</span></li>
+                        <li class="field-row"><span class="field-name">name</span><span class="field-tag">VARCHAR</span></li>
+                        <li class="field-row"><span class="field-name">model</span><span class="field-tag">VARCHAR</span></li>
+                        <li class="field-row"><span class="field-name">total_quantity</span><span class="field-tag">INT</span></li>
+                        <li class="field-row"><span class="field-name">working_quantity</span><span class="field-tag" style="color:var(--phase-red);">STOCK</span></li>
+                    </ul>
+                </div>
+
+                <!-- Row 3: Timetable & Sessions & Tickets -->
+                <div class="table-node" id="node-schedule" data-table="lab_schedule">
+                    <div class="table-node-header">
+                        <span>lab_schedule</span>
+                        <span class="badge-tag">TIME TABLE</span>
+                    </div>
+                    <ul class="table-fields-list">
+                        <li class="field-row"><span class="field-name">id</span><span class="field-tag pk">PK</span></li>
+                        <li class="field-row"><span class="field-name">laboratory_id</span><span class="field-tag fk">FK</span></li>
+                        <li class="field-row"><span class="field-name">instructor_user_id</span><span class="field-tag fk">FK</span></li>
+                        <li class="field-row"><span class="field-name">course_code</span><span class="field-tag">VARCHAR</span></li>
+                        <li class="field-row"><span class="field-name">day_of_week</span><span class="field-tag">ENUM</span></li>
+                        <li class="field-row"><span class="field-name">start_time</span><span class="field-tag">TIME</span></li>
+                        <li class="field-row"><span class="field-name">end_time</span><span class="field-tag">TIME</span></li>
+                        <li class="field-row"><span class="field-name">schedule_type</span><span class="field-tag">ENUM</span></li>
+                    </ul>
+                </div>
+
+                <div class="table-node" id="node-sessions" data-table="lab_sessions">
+                    <div class="table-node-header">
+                        <span>lab_sessions</span>
+                        <span class="badge-tag">INSTANCE</span>
+                    </div>
+                    <ul class="table-fields-list">
+                        <li class="field-row"><span class="field-name">id</span><span class="field-tag pk">PK</span></li>
+                        <li class="field-row"><span class="field-name">lab_schedule_id</span><span class="field-tag fk">FK</span></li>
+                        <li class="field-row"><span class="field-name">session_date</span><span class="field-tag">DATE</span></li>
+                        <li class="field-row"><span class="field-name">actual_start</span><span class="field-tag">TIMESTAMP</span></li>
+                        <li class="field-row"><span class="field-name">actual_end</span><span class="field-tag">TIMESTAMP</span></li>
+                        <li class="field-row"><span class="field-name">session_status</span><span class="field-tag">ENUM</span></li>
+                    </ul>
+                </div>
+
+                <div class="table-node" id="node-tickets" data-table="maintenance_tickets">
+                    <div class="table-node-header">
+                        <span>maintenance_tickets</span>
+                        <span class="badge-tag">WORKFLOW</span>
+                    </div>
+                    <ul class="table-fields-list">
+                        <li class="field-row"><span class="field-name">id</span><span class="field-tag pk">PK</span></li>
+                        <li class="field-row"><span class="field-name">equipment_id</span><span class="field-tag fk">FK</span></li>
+                        <li class="field-row"><span class="field-name">reported_by_user_id</span><span class="field-tag fk">FK</span></li>
+                        <li class="field-row"><span class="field-name">assigned_to_user_id</span><span class="field-tag fk">FK</span></li>
+                        <li class="field-row"><span class="field-name">faulty_quantity</span><span class="field-tag">INT</span></li>
+                        <li class="field-row"><span class="field-name">ticket_status</span><span class="field-tag">ENUM</span></li>
+                        <li class="field-row"><span class="field-name">downtime_hours</span><span class="field-tag">DECIMAL</span></li>
+                    </ul>
+                </div>
+
+                <!-- Row 4: Audit Trail -->
+                <div class="table-node" id="node-audit" data-table="audit_log">
+                    <div class="table-node-header">
+                        <span>audit_log</span>
+                        <span class="badge-tag">IMMUTABLE JSON LOG</span>
+                    </div>
+                    <ul class="table-fields-list">
+                        <li class="field-row"><span class="field-name">id</span><span class="field-tag pk">PK</span></li>
+                        <li class="field-row"><span class="field-name">table_name</span><span class="field-tag">VARCHAR</span></li>
+                        <li class="field-row"><span class="field-name">record_id</span><span class="field-tag">INT</span></li>
+                        <li class="field-row"><span class="field-name">action</span><span class="field-tag">VARCHAR</span></li>
+                        <li class="field-row"><span class="field-name">old_value</span><span class="field-tag" style="color:var(--phase-purple);">JSON</span></li>
+                        <li class="field-row"><span class="field-name">new_value</span><span class="field-tag" style="color:var(--phase-purple);">JSON</span></li>
+                        <li class="field-row"><span class="field-name">changed_by_user_id</span><span class="field-tag fk">FK</span></li>
+                    </ul>
+                </div>
+
+            </section>
+
+            <!-- Right Column: Interactive DFD Tracker & HUD Inspector -->
+            <section class="details-column-pane">
+
+                <!-- 4 DFD Operational Phase Cards -->
+                <div class="dfd-process-tracker">
+                    <div class="dfd-step-card active-card p1" data-phase="p1">
+                        <div class="step-header-line">
+                            <span class="step-label">1.0 SYNC CDB &amp; FORMS INGESTION</span>
+                            <span class="step-index-tag">[PHASE 1]</span>
+                        </div>
+                        <p class="step-summary">Google Forms &amp; Central DB (CDB) ingest pipelines populate users, departments, and school identities.</p>
+                    </div>
+
+                    <div class="dfd-step-card p2" data-phase="p2">
+                        <div class="step-header-line">
+                            <span class="step-label">2.0 SCHEDULE &amp; OCCUPANCY LOGIC</span>
+                            <span class="step-index-tag">[PHASE 2]</span>
+                        </div>
+                        <p class="step-summary">Faculty timetable slots ingest into lab_schedule; live lab_status_view computes real-time vacancy.</p>
+                    </div>
+
+                    <div class="dfd-step-card p3" data-phase="p3">
+                        <div class="step-header-line">
+                            <span class="step-label">3.0 TRACK EQUIPMENT &amp; FAULT TRIGGERS</span>
+                            <span class="step-index-tag">[PHASE 3]</span>
+                        </div>
+                        <p class="step-summary">Automatic stock decrement (tr_fault_deduct) on ticket INSERT; working_qty restored on repair completion.</p>
+                    </div>
+
+                    <div class="dfd-step-card p4" data-phase="p4">
+                        <div class="step-header-line">
+                            <span class="step-label">4.0 AUTOMATE COMPLIANCE AUDIT TRAILS</span>
+                            <span class="step-index-tag">[PHASE 4]</span>
+                        </div>
+                        <p class="step-summary">PostgreSQL triggers log immutable before/after JSONB snapshots for institutional accreditation reviews.</p>
+                    </div>
+                </div>
+
+                <!-- HUD Inspector Display -->
+                <div class="hud-io-inspector">
+                    <div class="hud-heading-group">
+                        <div>
+                            <div class="hud-target-title" id="hudTitle">1.0 SYNC CDB &amp; FORMS INGESTION</div>
+                            <div class="hud-subtitle" id="hudSubtitle">DATA INGESTION &amp; MASTER IDENTITY PIPELINE</div>
+                        </div>
+                        <span id="hudBadge" style="font-size:0.55rem; font-weight:700; color:var(--phase-blue);">ACTIVE PHASE</span>
+                    </div>
+
+                    <div class="io-stream-container" id="hudContent">
+                        <!-- Dynamic HUD Content Loaded Here -->
+                    </div>
+
+                    <!-- Simulation Controls (40% Imagination: Interactive Live Trigger Verification) -->
+                    <div style="border-top: 1px dashed var(--border-primitive); padding-top: 6px; margin-top: auto;">
+                        <div class="sim-action-bar">
+                            <button class="btn-sim" id="btnSimTrigger" title="Simulate reporting a broken item to see trigger execution">
+                                <span>&#9654;</span> Simulate Fault Trigger
+                            </button>
+                            <button class="btn-sim" id="btnResetView" title="Reset view">
+                                Reset View
+                            </button>
+                        </div>
+                        <div class="sim-status-log" id="simLog">
+                            <span>&#10003; TRIGGER tr_fault_deduct FIRED: equipment.working_quantity 20 &rarr; 19, audit_log inserted</span>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+        </main>
+
+        <!-- Slide Footer Row -->
+        <footer class="slide-footer-row">
+            <p class="footer-callout-text">
+                <strong>System Proposal:</strong> PostgreSQL Database Engine on AWS RDS · Central Database (CDB) Master Sync · Initial Setup Seeding Only · 0% Custom Frontend Overhead
+            </p>
+            <div class="footer-meta">
+                <span>Select Steps or Table Nodes to inspect · <span class="keyboard-hint">1-4</span> Phase Nav · <span class="keyboard-hint">Space</span> Trigger Sim</span>
+            </div>
+        </footer>
+
+    </div>
+
+    <!-- Interactive Canvas Controller -->
+    <script>
+        // Phase Data Registry (DFD Heatmap States)
+        const PHASES = {
+            p1: {
+                title: "1.0 SYNC CDB & FORMS INGESTION",
+                subtitle: "DATA INGESTION & MASTER IDENTITY PIPELINE",
+                color: "var(--phase-blue)",
+                badge: "PHASE 1: INGESTION",
+                tables: ["schools", "departments", "users", "laboratories"],
+                activeArrows: ["schools-departments", "departments-laboratories", "users-laboratories"],
+                inStream: "Central Database (CDB) employee/student feeds, Google Forms departmental onboarding records.",
+                outStream: "Synchronized users table (role, identifier_code), departments schema, verified master foreign keys.",
+                rules: "FK constraints enforce strict institutional hierarchy; duplicate records merged via PostgreSQL UPSERT.",
+                engine: "AWS RDS PostgreSQL runs scheduled pg_cron sync jobs against CDB views."
+            },
+            p2: {
+                title: "2.0 SCHEDULE & OCCUPANCY LOGIC",
+                subtitle: "TIMETABLE MAPPING & REAL-TIME OCCUPANCY VIEW",
+                color: "var(--phase-green)",
+                badge: "PHASE 2: SCHEDULING",
+                tables: ["users", "lab_schedule", "laboratories", "faculty_assignments", "lab_sessions"],
+                activeArrows: ["users-assignments", "laboratories-assignments", "users-schedule", "laboratories-schedule", "schedule-sessions"],
+                inStream: "Faculty timetable submissions via Google Forms (course_code, day_of_week, start/end_time).",
+                outStream: "lab_schedule records, lab_sessions tracking, lab_status_view dynamic query outputs.",
+                rules: "Conflict prevention: EXCLUDE USING gist (laboratory_id WITH =, time_slot WITH &&) prevents double-bookings.",
+                engine: "PostgreSQL Materialized View or computed VIEW lab_status_view serves live occupancy."
+            },
+            p3: {
+                title: "3.0 TRACK EQUIPMENT & FAULT TRIGGERS",
+                subtitle: "AUTOMATED INVENTORY ADJUSTMENT VIA STORED TRIGGERS",
+                color: "var(--phase-red)",
+                badge: "PHASE 3: INVENTORY WORKFLOW",
+                tables: ["equipment", "maintenance_tickets", "laboratories", "users"],
+                activeArrows: ["laboratories-equipment", "equipment-tickets", "users-tickets"],
+                inStream: "Fault incident reports submitted via Google Forms; repair closeout entries by lab technicians.",
+                outStream: "maintenance_tickets INSERT, automatic decrement/restoration of equipment.working_quantity.",
+                rules: "Trigger tr_fault_deduct executes on ticket INSERT; tr_repair_restore fires on status='RESOLVED'.",
+                engine: "Zero-latency database trigger executed inside ACID transaction boundary on AWS RDS."
+            },
+            p4: {
+                title: "4.0 AUTOMATE COMPLIANCE AUDIT TRAILS",
+                subtitle: "ZERO-DRIFT IMMUTABLE CHANGE CAPTURE",
+                color: "var(--phase-purple)",
+                badge: "PHASE 4: AUDIT LOGGING",
+                tables: ["audit_log", "maintenance_tickets", "equipment", "lab_schedule", "users"],
+                activeArrows: ["tickets-audit", "equipment-audit", "schedule-audit", "users-audit"],
+                inStream: "All INSERT, UPDATE, and DELETE actions on operational tables (equipment, tickets, schedule).",
+                outStream: "audit_log table: before/after JSONB snapshots, acting user ID, and server microsecond timestamp.",
+                rules: "Strict append-only permissions on audit_log; REVOKE UPDATE, DELETE ON audit_log FROM lms_app.",
+                engine: "AWS RDS PostgreSQL JSONB operators allow indexed, full-text audit diff queries for accreditation."
+            }
+        };
+
+        // Table Node Schema Details Registry (Inspector on Table Click)
+        const TABLE_DETAILS = {
+            schools: {
+                name: "schools",
+                badge: "CDB INTEGRATION TABLE",
+                type: "Institutional Parent Entity",
+                description: "Master academic schools synchronized from the university Central Database (CDB).",
+                keys: "PK: id (INT) · Unique: name (VARCHAR)",
+                relationships: "Parent of departments (1 : N)",
+                notes: "Read-only sync replica from CDB. Changes handled via nightly ETL batch job."
+            },
+            departments: {
+                name: "departments",
+                badge: "ORGANIZATIONAL UNIT",
+                type: "Department Division Entity",
+                description: "Academic departments managing laboratory spaces and faculty instructors.",
+                keys: "PK: id (INT) · FK: school_id &rarr; schools.id",
+                relationships: "Child of schools (N : 1) · Parent of laboratories (1 : N)",
+                notes: "Links equipment budgets and lab ownership directly to academic branches."
+            },
+            laboratories: {
+                name: "laboratories",
+                badge: "CORE ASSET ENTITY",
+                type: "Physical Facility Table",
+                description: "Physical lab spaces across departments (e.g., AI Research Lab, Embedded Systems Lab).",
+                keys: "PK: id (INT) · FK: department_id &rarr; departments.id",
+                relationships: "Houses equipment (1 : N) · Bound to lab_schedule (1 : N)",
+                notes: "current_status (AVAILABLE / CLASS_IN_SESSION / MAINTENANCE) dynamically verified."
+            },
+            users: {
+                name: "users",
+                badge: "AUTH & IDENTITY",
+                type: "Unified Persona Table",
+                description: "Faculty, lab technicians, students, and administrators synchronized with Central DB.",
+                keys: "PK: id (INT) · Unique: identifier_code (CDB ID) · role (ENUM)",
+                relationships: "Reports tickets (1 : N) · Instructs schedules (1 : N)",
+                notes: "Guarantees zero duplicate identity storage between local LMS and university central identity."
+            },
+            faculty_assignments: {
+                name: "faculty_assignments",
+                badge: "ROLE MAPPING",
+                type: "Access Control Table",
+                description: "Maps faculty and lab technicians to specific laboratories they are authorized to manage.",
+                keys: "PK: id (INT) · FK: laboratory_id, user_id",
+                relationships: "Associative table between users and laboratories (M : N)",
+                notes: "Controls which users can approve maintenance tickets for specific lab equipment."
+            },
+            lab_schedule: {
+                name: "lab_schedule",
+                badge: "TIMETABLE ENGINE",
+                type: "Operational Scheduling Table",
+                description: "Defines recurring and one-off lab allocations, classes, and open-lab time slots.",
+                keys: "PK: id (INT) · FK: laboratory_id, instructor_user_id",
+                relationships: "Child of laboratories &amp; users · Parent of lab_sessions",
+                notes: "Enforced with PostgreSQL exclusion constraints to mathematically prevent double-booking."
+            },
+            lab_sessions: {
+                name: "lab_sessions",
+                badge: "LOG ENTRY",
+                type: "Daily Execution Table",
+                description: "Records the actual start, end, and status of individual classes based on the schedule.",
+                keys: "PK: id (INT) · FK: lab_schedule_id",
+                relationships: "Child of lab_schedule (N : 1)",
+                notes: "Used to track real utilization metrics versus scheduled time."
+            },
+            equipment: {
+                name: "equipment",
+                badge: "HARDWARE INVENTORY",
+                type: "Physical Asset Table",
+                description: "All lab machinery, computers, and test instruments with active operational counters.",
+                keys: "PK: id (INT) · FK: laboratory_id &rarr; laboratories.id",
+                relationships: "Target of maintenance_tickets (1 : N)",
+                notes: "Contains working_quantity managed exclusively via automated database triggers."
+            },
+            maintenance_tickets: {
+                name: "maintenance_tickets",
+                badge: "WORKFLOW ENGINE",
+                type: "Fault Remediation Table",
+                description: "Tracks reported hardware failures, technician assignment, and repair status.",
+                keys: "PK: id (INT) · FK: equipment_id, reported_by_user_id, assigned_to_user_id",
+                relationships: "Child of equipment &amp; users · Source of audit_log",
+                notes: "INSERT triggers tr_fault_deduct; UPDATE to RESOLVED triggers tr_repair_restore."
+            },
+            audit_log: {
+                name: "audit_log",
+                badge: "COMPLIANCE & INTEGRITY",
+                type: "Immutable Change Trail",
+                description: "Chronological change record containing JSONB before/after state snapshots.",
+                keys: "PK: id (INT) · Indexed: table_name, record_id",
+                relationships: "Sink for all database table modifications",
+                notes: "Permissions strictly append-only (REVOKE UPDATE, DELETE) for accreditation audit compliance."
+            }
+        };
+
+        // Network Topology Definition for SVG Connector Lines
+        const CONNECTIONS = [
+            { id: "schools-departments", from: "node-schools", to: "node-departments", phase: "p1" },
+            { id: "departments-laboratories", from: "node-departments", to: "node-laboratories", phase: "p1" },
+            { id: "users-laboratories", from: "node-users", to: "node-laboratories", phase: "p1" },
+            { id: "users-assignments", from: "node-users", to: "node-faculty_assignments", phase: "p2" },
+            { id: "laboratories-assignments", from: "node-laboratories", to: "node-faculty_assignments", phase: "p2" },
+            { id: "users-schedule", from: "node-users", to: "node-schedule", phase: "p2" },
+            { id: "laboratories-schedule", from: "node-laboratories", to: "node-schedule", phase: "p2" },
+            { id: "schedule-sessions", from: "node-schedule", to: "node-sessions", phase: "p2" },
+            { id: "laboratories-equipment", from: "node-laboratories", to: "node-equipment", phase: "p3" },
+            { id: "equipment-tickets", from: "node-equipment", to: "node-tickets", phase: "p3" },
+            { id: "users-tickets", from: "node-users", to: "node-tickets", phase: "p3" },
+            { id: "tickets-audit", from: "node-tickets", to: "node-audit", phase: "p4" },
+            { id: "equipment-audit", from: "node-equipment", to: "node-audit", phase: "p4" },
+            { id: "schedule-audit", from: "node-schedule", to: "node-audit", phase: "p4" },
+            { id: "users-audit", from: "node-users", to: "node-audit", phase: "p4" }
+        ];
+
+        let currentPhase = "p1";
+        let isSimulating = false;
+
+        // Render Dynamic SVG Connectors Based on Actual DOM Element Coordinates
+        function renderConnectors() {
+            const canvas = document.getElementById("erdCanvas");
+            const container = document.getElementById("svgPathsContainer");
+            if (!canvas || !container) return;
+
+            const canvasRect = canvas.getBoundingClientRect();
+            container.innerHTML = "";
+
+            CONNECTIONS.forEach(conn => {
+                const fromEl = document.getElementById(conn.from);
+                const toEl = document.getElementById(conn.to);
+                if (!fromEl || !toEl) return;
+
+                const r1 = fromEl.getBoundingClientRect();
+                const r2 = toEl.getBoundingClientRect();
+
+                // Compute centers relative to canvas
+                const c1 = {
+                    x: (r1.left + r1.right) / 2 - canvasRect.left,
+                    y: (r1.top + r1.bottom) / 2 - canvasRect.top
+                };
+                const c2 = {
+                    x: (r2.left + r2.right) / 2 - canvasRect.left,
+                    y: (r2.top + r2.bottom) / 2 - canvasRect.top
+                };
+
+                // Orthogonal path generation
+                let pathD = "";
+                const dx = c2.x - c1.x;
+                const dy = c2.y - c1.y;
+
+                if (Math.abs(dx) > Math.abs(dy)) {
+                    // Predominantly horizontal
+                    const startX = dx > 0 ? (r1.right - canvasRect.left) : (r1.left - canvasRect.left);
+                    const endX = dx > 0 ? (r2.left - canvasRect.left) : (r2.right - canvasRect.left);
+                    const midX = (startX + endX) / 2;
+                    pathD = `M ${startX} ${c1.y} L ${midX} ${c1.y} L ${midX} ${c2.y} L ${endX} ${c2.y}`;
+                } else {
+                    // Predominantly vertical
+                    const startY = dy > 0 ? (r1.bottom - canvasRect.top) : (r1.top - canvasRect.top);
+                    const endY = dy > 0 ? (r2.top - canvasRect.top) : (r2.bottom - canvasRect.top);
+                    const midY = (startY + endY) / 2;
+                    pathD = `M ${c1.x} ${startY} L ${c1.x} ${midY} L ${c2.x} ${midY} L ${c2.x} ${endY}`;
+                }
+
+                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                path.setAttribute("d", pathD);
+                path.setAttribute("id", `path-${conn.id}`);
+                path.setAttribute("class", "flow-arrow-line");
+                path.setAttribute("marker-end", "url(#arr-default)");
+                path.dataset.phase = conn.phase;
+                container.appendChild(path);
+            });
+
+            applyPhaseVisuals(currentPhase);
+        }
+
+        // Apply Phase Heatmap Visuals to ERD Nodes and SVG Pipeline
+        function applyPhaseVisuals(phaseKey) {
+            currentPhase = phaseKey;
+            const phase = PHASES[phaseKey];
+            if (!phase) return;
+
+            // Update step cards
+            document.querySelectorAll(".dfd-step-card").forEach(card => {
+                card.classList.remove("active-card");
+                if (card.dataset.phase === phaseKey) {
+                    card.classList.add("active-card");
+                }
+            });
+
+            // Update ERD nodes
+            const allNodes = document.querySelectorAll(".table-node");
+            allNodes.forEach(node => {
+                node.classList.remove("focus-blue", "focus-green", "focus-red", "focus-purple", "dimmed");
+                const tbl = node.dataset.table;
+                if (phase.tables.includes(tbl)) {
+                    if (phaseKey === "p1") node.classList.add("focus-blue");
+                    else if (phaseKey === "p2") node.classList.add("focus-green");
+                    else if (phaseKey === "p3") node.classList.add("focus-red");
+                    else if (phaseKey === "p4") node.classList.add("focus-purple");
+                } else {
+                    node.classList.add("dimmed");
+                }
+            });
+
+            // Update SVG lines
+            const allPaths = document.querySelectorAll(".flow-arrow-line");
+            allPaths.forEach(path => {
+                path.classList.remove("active-stream", "dimmed");
+                const pathPhase = path.dataset.phase;
+
+                if (pathPhase === phaseKey) {
+                    path.classList.add("active-stream");
+                    if (phaseKey === "p1") {
+                        path.style.stroke = "var(--phase-blue)";
+                        path.setAttribute("marker-end", "url(#arr-blue)");
+                    } else if (phaseKey === "p2") {
+                        path.style.stroke = "var(--phase-green)";
+                        path.setAttribute("marker-end", "url(#arr-green)");
+                    } else if (phaseKey === "p3") {
+                        path.style.stroke = "var(--phase-red)";
+                        path.setAttribute("marker-end", "url(#arr-red)");
+                    } else if (phaseKey === "p4") {
+                        path.style.stroke = "var(--phase-purple)";
+                        path.setAttribute("marker-end", "url(#arr-purple)");
+                    }
+                } else {
+                    path.style.stroke = "#cbd5e1";
+                    path.setAttribute("marker-end", "url(#arr-default)");
+                    path.classList.add("dimmed");
+                }
+            });
+
+            // Update HUD Content
+            updateHudForPhase(phase);
+        }
+
+        // Update HUD Inspector with Phase Information
+        function updateHudForPhase(phase) {
+            document.getElementById("hudTitle").textContent = phase.title;
+            document.getElementById("hudSubtitle").textContent = phase.subtitle;
+            const badge = document.getElementById("hudBadge");
+            badge.textContent = phase.badge;
+            badge.style.color = phase.color;
+
+            const container = document.getElementById("hudContent");
+            container.innerHTML = `
+                <div class="stream-block">
+                    <span class="stream-tag in">[INBOUND INTAKE PIPELINE]</span>
+                    <div class="stream-body">${phase.inStream}</div>
+                </div>
+                <div class="stream-block">
+                    <span class="stream-tag out">[OUTBOUND SCHEMA MUTATIONS]</span>
+                    <div class="stream-body">${phase.outStream}</div>
+                </div>
+                <div class="stream-block">
+                    <span class="stream-tag db">[DATABASE CONSTRAINTS &amp; RULES]</span>
+                    <div class="stream-body">${phase.rules}</div>
+                </div>
+                <div class="stream-block">
+                    <span class="stream-tag tech">[POSTGRESQL &amp; AWS RDS RUNTIME]</span>
+                    <div class="stream-body">${phase.engine}</div>
+                </div>
+            `;
+        }
+
+        // Display Table Inspector details inside HUD when clicking an ERD Node
+        function updateHudForTable(tableKey) {
+            const tbl = TABLE_DETAILS[tableKey];
+            if (!tbl) return;
+
+            document.getElementById("hudTitle").textContent = `TABLE: ${tbl.name.toUpperCase()}`;
+            document.getElementById("hudSubtitle").textContent = tbl.type;
+            const badge = document.getElementById("hudBadge");
+            badge.textContent = tbl.badge;
+            badge.style.color = "var(--text-main)";
+
+            const container = document.getElementById("hudContent");
+            container.innerHTML = `
+                <div class="stream-block">
+                    <span class="stream-tag db">[ROLE &amp; FUNCTION]</span>
+                    <div class="stream-body">${tbl.description}</div>
+                </div>
+                <div class="stream-block">
+                    <span class="stream-tag in">[KEY DEFINITIONS]</span>
+                    <div class="stream-body">${tbl.keys}</div>
+                </div>
+                <div class="stream-block">
+                    <span class="stream-tag out">[RELATIONAL CARDINALITY]</span>
+                    <div class="stream-body">${tbl.relationships}</div>
+                </div>
+                <div class="stream-block">
+                    <span class="stream-tag tech">[OPERATIONAL IMPLEMENTATION]</span>
+                    <div class="stream-body">${tbl.notes}</div>
+                </div>
+            `;
+        }
+
+        // Live Simulation: Trigger tr_fault_deduct Demo
+        function runTriggerSimulation() {
+            if (isSimulating) return;
+            isSimulating = true;
+
+            const simLog = document.getElementById("simLog");
+            simLog.style.display = "flex";
+            simLog.innerHTML = `<span>&#8987; INITIATING: Form submits fault ticket for item #402...</span>`;
+            simLog.style.background = "#eff6ff";
+            simLog.style.color = "#1d4ed8";
+            simLog.style.borderLeftColor = "#2563eb";
+
+            // Switch to phase 3 to focus on inventory & tickets
+            applyPhaseVisuals("p3");
+
+            // Step 1: Animate tickets node
+            setTimeout(() => {
+                const ticketsNode = document.getElementById("node-tickets");
+                ticketsNode.classList.add("sim-pulse");
+                simLog.innerHTML = `<span>&#9654; STEP 1: INSERT INTO maintenance_tickets (qty: 1, status: 'OPEN')</span>`;
+            }, 600);
+
+            // Step 2: Animate trigger on equipment node
+            setTimeout(() => {
+                const eqNode = document.getElementById("node-equipment");
+                eqNode.classList.add("sim-pulse");
+                simLog.innerHTML = `<span>&#9889; STEP 2: TRIGGER tr_fault_deduct FIRED &rarr; equipment.working_quantity: 20 &rarr; 19</span>`;
+                simLog.style.background = "#fef2f2";
+                simLog.style.color = "#b91c1c";
+                simLog.style.borderLeftColor = "#dc2626";
+            }, 1800);
+
+            // Step 3: Animate audit_log commit
+            setTimeout(() => {
+                applyPhaseVisuals("p4");
+                const auditNode = document.getElementById("node-audit");
+                auditNode.classList.add("sim-pulse");
+                simLog.innerHTML = `<span>&#10003; STEP 3: INSERT INTO audit_log (table: 'equipment', action: 'UPDATE')</span>`;
+                simLog.style.background = "#f5f3ff";
+                simLog.style.color = "#6d28d9";
+                simLog.style.borderLeftColor = "#7c3aed";
+            }, 3000);
+
+            // Finish simulation
+            setTimeout(() => {
+                document.querySelectorAll(".table-node").forEach(n => n.classList.remove("sim-pulse"));
+                isSimulating = false;
+            }, 4500);
+        }
+
+        // Initialize Event Listeners
+        window.addEventListener("DOMContentLoaded", () => {
+            renderConnectors();
+            window.addEventListener("resize", renderConnectors);
+
+            // DFD Step Card Click Handlers
+            document.querySelectorAll(".dfd-step-card").forEach(card => {
+                card.addEventListener("click", () => {
+                    const phase = card.dataset.phase;
+                    applyPhaseVisuals(phase);
+                });
+            });
+
+            // Table Node Click Handlers
+            document.querySelectorAll(".table-node").forEach(node => {
+                node.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    const tbl = node.dataset.table;
+                    document.querySelectorAll(".table-node").forEach(n => n.classList.add("dimmed"));
+                    node.classList.remove("dimmed");
+                    updateHudForTable(tbl);
+                });
+            });
+
+            // Simulation Button Handler
+            const simBtn = document.getElementById("btnSimTrigger");
+            if (simBtn) {
+                simBtn.addEventListener("click", runTriggerSimulation);
+            }
+
+            // Reset View Button
+            const resetBtn = document.getElementById("btnResetView");
+            if (resetBtn) {
+                resetBtn.addEventListener("click", () => {
+                    document.getElementById("simLog").style.display = "none";
+                    applyPhaseVisuals("p1");
+                });
+            }
+
+            // Keyboard Shortcuts: 1, 2, 3, 4, Space
+            window.addEventListener("keydown", (e) => {
+                if (e.key === "1") applyPhaseVisuals("p1");
+                else if (e.key === "2") applyPhaseVisuals("p2");
+                else if (e.key === "3") applyPhaseVisuals("p3");
+                else if (e.key === "4") applyPhaseVisuals("p4");
+                else if (e.code === "Space") {
+                    e.preventDefault();
+                    runTriggerSimulation();
+                }
+            });
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+build/
+dist/
+*.egg-info/
+
+# Environment Variables & Credentials
+.env
+*.env
+*.local
+credentials.json
+token.json
+
+# Private Local Presentations & Speaker Notes
+speaker_notes.md
+user_details.md
+user_deatils.md
+
+# Operating System & IDE Cache
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
